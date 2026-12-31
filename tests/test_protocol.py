@@ -51,6 +51,7 @@ class StatusTest(unittest.TestCase):
         self.assertIn("choque=ON", s)
         self.assertIn("alarme=off", s)
         self.assertIn("zonas=0500", s)
+        self.assertIn("flags=01/00", s)
         self.assertIn("sinal=-49dBm", s)
         self.assertIn("relogio=19/11/26 12:49:29", s)
         self.assertIn("sinal=?", m.decode_status(self.frame(0)))

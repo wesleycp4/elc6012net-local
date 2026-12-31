@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Log de status com os campos `bypass` e `flags`.
+
 ## 0.2.3
 
 - Disparo da cerca (código 131) aparece em texto em **Último evento**.

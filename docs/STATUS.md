@@ -20,7 +20,7 @@ Testado em: ELC 6012 NET, placa base 1.1.0, módulo Wi-Fi 1.2.11.
 | Leitura de status | ✅ | choque, alarme, zonas, disparo, bypass, relógio, sinal |
 | Arme / desarme / choque | ✅ | confirmado pelo status, com reenvio se não mudar |
 | Bypass, pânico, PGM | ✅ | pelo console/painel do relay; ainda não expostos no HA |
-| Eventos Contact-ID | ✅ | sensor **Último evento** no HA; histórico relido depois de uma queda 🟡 (falta validar no equipamento) |
+| Eventos Contact-ID | ✅ | sensor **Último evento** no HA; histórico relido a cada reconexão |
 | Integração MQTT / App Local | ✅ | alarme, choque, disparo, zonas 1–8, sinal Wi-Fi, último evento |
 | Firmware com endereço próprio (nome) | ✅ | dispensa redirecionamento na rede ([firmware.md](firmware.md)) |
 | Firmware com IP no lugar do nome | 🟡 | dispensa DNS e internet; ainda não gravado no equipamento |

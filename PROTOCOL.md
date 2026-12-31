@@ -138,6 +138,7 @@ Offsets a partir do byte 0 do frame:
 | `[8]` | modelo (`0x35` = ELC 6012 NET) |
 | `[30]` bit0 | choque ligado |
 | `[31]` bit0 | alarme armado |
+| `[30]`/`[31]` outros bits, ou `[62..63]` | cerca disparada: algum bit liga junto com o evento 131 e desliga minutos depois; ainda não se sabe qual ⬜ |
 | `[46..47]` | zonas abertas (bitmap): byte 46 bit0 = zona 1 … bit7 = zona 8 ✅ — ver nota abaixo |
 | `[54..55]` | zonas disparadas (bitmap, mesma ordem; zona 3 = `04 00`) ✅ |
 | `[62..63]` | zonas em bypass (bitmap, mesma ordem) ✅ |
@@ -225,6 +226,7 @@ Códigos observados:
 | 3 407 / 1 407 | arme / desarme remoto; partição 1 alarme, 2 choque | ✅ |
 | 3 409 / 1 409 | arme / desarme pelo controle remoto RF (usuário 0) | ✅ |
 | 1 130 / 3 130 | disparo / restauração de zona (zona em `[13..15]`) | ✅ |
+| 1 131 / 3 131 | disparo / normalização da cerca (perímetro; partição 1, zona 0). As zonas disparadas `[54..55]` não mudam | ✅ |
 | 1 120 | pânico audível | ✅ |
 | 1 122 | pânico silencioso | ✅ |
 | 1 422 / 3 422 | PGM ligada / desligada (partição e zona = nº da PGM) | ✅ |

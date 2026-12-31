@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2
+
+- Relê os eventos novos da central a cada reconexão, mesmo nas quedas de segundos.
+- Log de status com os campos `bypass` e `flags`, para identificar o sinal de cerca disparada.
+
 ## 1.2.1
 
 - Lê o histórico inteiro da central (antes parava na segunda página).

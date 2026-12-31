@@ -3,6 +3,14 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versões dos Apps do Home Assistant entre parênteses.
 
+## 2026-12-31 — App Local 1.2.2, App Híbrido 0.2.4
+
+### Alterado
+- Histórico relido a cada reconexão, só até a página sem novidade: um evento numa queda
+  curta também aparece.
+- Log de status mostra o bypass e os bytes 30 e 31 crus (`flags`). No disparo da cerca um
+  bit ainda não identificado de um deles (ou do bypass) fica ligado por alguns minutos.
+
 ## 2026-12-31 — App Local 1.2.1, App Híbrido 0.2.3
 
 ### Corrigido

@@ -31,7 +31,7 @@ Projeto e documentação completa: https://github.com/wesleycp4/elc6012net-local
 - As zonas seguem a numeração da central; renomeie as entidades como preferir.
 - Com a central desarmada, a detecção de zona aberta é intermitente. Armada, a
   abertura gera disparo imediato.
-- Depois de uma queda, o App lê o histórico da central e mostra o que aconteceu nesse
+- A cada reconexão, o App lê o histórico da central e mostra o que aconteceu nesse
   intervalo em **Último evento** e no log (`[HIST]`).
 - A hora enviada à central usa o fuso do Home Assistant.
 - Depois de uma reconexão, a central pode manter presa a sessão anterior; o App

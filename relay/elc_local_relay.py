@@ -95,7 +95,9 @@ def decode_status(p: bytes):
     sig    = rssi_dbm(p)
     sinal  = f"{sig}dBm" if sig is not None else "?"
     rel    = f"{p[72]:02d}/{p[73]:02d}/{p[74]:02d} {p[75]:02d}:{p[76]:02d}:{p[77]:02d}"
-    return f"choque={choque} alarme={alarme} zonas={zonas} disparo={disp} sinal={sinal} relogio={rel}"
+    # bytes 30 e 31 crus: só o bit 0 é conhecido; no disparo da cerca algum outro bit muda
+    return (f"choque={choque} alarme={alarme} zonas={zonas} disparo={disp} bypass={p[62:64].hex()} "
+            f"flags={p[30]:02x}/{p[31]:02x} sinal={sinal} relogio={rel}")
 
 # Abertura da sessão de controle (PROTOCOL §3). Payload fixo, igual ao usado pela
 # nuvem; libera status e comandos. A variante `f0 f0 01 <código> 10 00` abre uma
@@ -153,7 +155,6 @@ def split_frames(buf: bytes):
 # ----- eventos (Contact-ID) -----
 HIST_PAGES = 8              # páginas do histórico (39 00 <página>)
 HIST_PAGE_TIMEOUT = 15.0    # s esperando cada página (a central leva ~5 s)
-HIST_GAP = 45.0             # s sem dados: ao reconectar, relê o histórico
 HIST_DELAY = 5.0            # s entre uma mudança de estado e a leitura do histórico
 EVENTS_MAX = 20             # eventos publicados no HA
 
@@ -243,9 +244,9 @@ class Relay:
         self.mqtt = None                # ponte MQTT→Home Assistant (opcional, --mqtt)
         self.events = []                # últimos eventos, do mais novo para o mais antigo
         self._ev_lock = threading.Lock()
-        self._last_rx = 0.0             # hora do último dado recebido da central
         self._hist_due = True           # reler o histórico quando a sessão abrir
-        self._hist_ok = False           # já leu o histórico alguma vez
+        self._hist_ok = False           # já leu o histórico inteiro alguma vez
+        self._hist_new = 0              # eventos novos na última página lida
         self._hist_busy = threading.Lock()
         self._hist_page = threading.Event()   # setado quando chega uma página
         self._hist_state = None         # (choque, alarme, disparo) da última leitura
@@ -334,7 +335,7 @@ class Relay:
             if self.mqtt:
                 self.mqtt.publish_state(self.last_status)
             # a central nem sempre manda o evento (10 b2): quando algo muda, busca no histórico
-            state = (frame[30] & 1, frame[31] & 1, bytes(frame[54:56]))
+            state = (frame[30], frame[31], bytes(frame[54:56]))
             if self._hist_state not in (None, state):
                 self.request_history(self.sock, HIST_DELAY)
             self._hist_state = state
@@ -481,7 +482,6 @@ class Relay:
                 break
             if self.sock is not conn:
                 return
-            self._last_rx = time.time()
             self.buf += data
             for cmd, frame in self.frames():
                 self.handle(frame, cmd)
@@ -492,11 +492,12 @@ class Relay:
         evs = decode_history(body)
         if len(body) - 15 * len(evs) >= 15:     # sobrou registro que não virou evento
             print(f"[HIST] página com registro não reconhecido: {body.hex(' ')}")
-        self.add_events(evs)
+        self._hist_new = self.add_events(evs)
         self._hist_page.set()
 
     def add_events(self, evs):
-        """Junta eventos à lista (sem repetir), registra os novos no log e publica."""
+        """Junta eventos à lista (sem repetir), registra os novos no log e publica.
+        Devolve quantos eram novos."""
         with self._ev_lock:
             known = {tuple(e.values()) for e in self.events}
             new = []
@@ -504,7 +505,7 @@ class Relay:
                 if tuple(e.values()) not in known:
                     known.add(tuple(e.values())); new.append(e)
             if not new:
-                return
+                return 0
             allev = sorted(self.events + new, key=lambda e: e["quando"], reverse=True)
             self.events = allev[:EVENTS_MAX * 5]
             shown = [e for e in new if e in self.events[:EVENTS_MAX]]
@@ -513,9 +514,11 @@ class Relay:
                   f"partição {e['particao']}, zona/usuário {e['zona']})")
         if self.mqtt:
             self.mqtt.publish_events(self.events[:EVENTS_MAX])
+        return len(new)
 
     def request_history(self, conn, delay=0.0):
-        """Lê o histórico em segundo plano. Uma leitura por vez; no modo híbrido não lê."""
+        """Lê o histórico em segundo plano: inteiro na primeira vez; depois, só até a
+        página que não traz nada novo. Uma leitura por vez; no modo híbrido não lê."""
         if self.proxy or conn is None:
             return
         threading.Thread(target=self._read_history, args=(conn, delay), daemon=True).start()
@@ -536,10 +539,12 @@ class Relay:
                 if not self._hist_page.wait(HIST_PAGE_TIMEOUT):
                     break                       # sem resposta: não insiste
                 pages += 1
-            if pages:
+                if self._hist_ok and not self._hist_new:
+                    break                       # o resto já é conhecido
+            if pages == HIST_PAGES:
                 self._hist_ok = True
-                print(f"[HIST] histórico lido: {pages} de {HIST_PAGES} páginas")
-            else:
+                print(f"[HIST] histórico lido: {pages} páginas")
+            elif not pages:
                 print("[HIST] a central não respondeu à leitura do histórico")
         finally:
             self._hist_busy.release()
@@ -859,7 +864,7 @@ def main():
             r._sess_code = None
             r._sess_reset_done = False
             r._reset_ok_logged = False
-            r._hist_due = not r._hist_ok or time.time() - r._last_rx > HIST_GAP
+            r._hist_due = True
         for s in (old, oldup):
             if s:
                 try: s.close()

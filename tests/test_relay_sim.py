@@ -89,7 +89,7 @@ class RelaySimTest(unittest.TestCase):
         pages = [[event(1, "301", 1, 0, (1, 1, 25, 9, 0, 0)),
                   event(1, "130", 2, 0, (1, 1, 25, 9, 5, 0))],
                  [event(3, "301", 1, 0, (1, 1, 25, 9, 10, 0))]]
-        self.r._last_rx = 0                              # muito tempo sem a central
+        self.r._hist_ok = False                          # primeira leitura: inteira
         c = self.connect(history=pages)
         self.assertTrue(wait_for(lambda: len(c.pages_read) == m.HIST_PAGES))
         self.assertTrue(wait_for(lambda: len(self.r.events) == 3))
@@ -99,17 +99,22 @@ class RelaySimTest(unittest.TestCase):
         self.r.control(m.CMD_MAP["shockon"])             # mudou o estado: relê, sem duplicar
         self.assertTrue(wait_for(lambda: len(self.r.events) == 4))
         self.assertEqual(self.r.events[0]["texto"], "Cerca ligada (remoto)")
-        n = len(c.pages_read)
         c.reset()
         self.assertTrue(wait_for(lambda: self.r.sock is None))
-        c = self.connect(choque=1, history=pages)        # reconexão rápida: não relê
+        c = self.connect(choque=1, history=pages)        # reconexão sem novidade: só a página 0
         time.sleep(2.0)
-        self.assertEqual((c.pages_read, n >= m.HIST_PAGES), ([], True))
+        self.assertEqual(c.pages_read, [0])
+        c.reset()
+        self.assertTrue(wait_for(lambda: self.r.sock is None))
+        pages[0].insert(0, event(1, "131", 1, 0, (3, 1, 25, 8, 0, 0)))
+        c = self.connect(choque=1, history=pages)        # disparo durante a queda: aparece
+        self.assertTrue(wait_for(lambda: self.r.events[0]["texto"] == "Disparo da cerca"))
+        self.assertTrue(wait_for(lambda: c.pages_read == [0, 1]))
         c.reset()
         self.assertTrue(wait_for(lambda: self.r.sock is None))
 
     def test_6_command_during_history(self):
-        self.r._last_rx = 0
+        self.r._hist_ok = False
         c = self.connect(history=[[]] * 8)
         self.r.control(m.CMD_MAP["arm"])
         self.assertTrue(wait_for(lambda: c.state["alarme"] == 1))
