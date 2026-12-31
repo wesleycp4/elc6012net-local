@@ -1,4 +1,6 @@
 """Relay inteiro contra uma central falsa (tests/_fake.py)."""
+import io
+import contextlib
 import socket
 import subprocess
 import sys
@@ -124,9 +126,12 @@ class RelaySimTest(unittest.TestCase):
 
     def test_7_silence_siren(self):
         c = self.connect(alarme=1)
-        self.r.control(bytes.fromhex("4019"))
-        self.assertTrue(wait_for(lambda: c.sirene_off == 1))
-        time.sleep(1.0)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.r.control(bytes.fromhex("4019"))
+            self.assertTrue(wait_for(lambda: c.sirene_off == 1))
+            time.sleep(1.0)
+        self.assertRegex(out.getvalue(), r"\[SIRENE\] resposta da central: .*f0 fd 00")
         self.assertEqual((c.sirene_off, c.state["alarme"]), (1, 1))      # uma vez, sem desarmar
         c.reset()
         self.assertTrue(wait_for(lambda: self.r.sock is None))

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- O log mostra o que a central respondeu ao **Silenciar sirene**.
+
 ## 1.3.0
 
 - Novo botão **Silenciar sirene**: para a sirene sem desarmar o alarme nem desligar a cerca.

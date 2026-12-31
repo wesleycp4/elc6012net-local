@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- O log mostra a resposta ao **Silenciar sirene**.
+
 ## 0.3.0
 
 - Novo botão **Silenciar sirene**.

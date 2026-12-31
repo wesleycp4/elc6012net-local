@@ -237,6 +237,7 @@ class Relay:
         self._sess_code = None          # último código da resposta f0 f0 (0 = controle liberado)
         self._sess_reset_done = False   # já tentou f0f1+f0f0 nesta conexão
         self.SID = b"\x00\x00\x00\x01"  # índice de sessão deste relay
+        self._sirene_log_until = 0.0    # até quando mostrar as respostas ao 40 19
         self._pending_cmd = None        # (opcode, ts, retry) do comando, p/ detectar NACK
         self._last_control = None       # último payload de controle, p/ reenviar numa recusa
         self._ctrl_lock = threading.Lock()   # serializa control() (stdin/web/MQTT/retry)
@@ -359,6 +360,10 @@ class Relay:
 
     def handle(self, frame: bytes, cmd: bytes):
         c = cmd.hex()
+        # "Silenciar sirene" não muda o status: a única pista do resultado é a resposta
+        # da central, então mostra tudo o que chegar logo depois (menos o status).
+        if c != "0b4a" and time.time() < self._sirene_log_until:
+            print(f"[SIRENE] resposta da central: {frame.hex(' ')}")
         if c == "0b4a":                      # resposta de status
             self._update_status(frame)
         elif c == "10b2":                    # central reportando evento
@@ -427,8 +432,6 @@ class Relay:
             return                          # keepalive, não é resposta ao comando
         self._pending_cmd = None
         if code == 0x00:
-            if op == "4019":
-                print("[OK] silenciar sirene: aceito pela central")
             return                          # ACK
         if op == "401e":                    # arme/desarme/choque: _verify confere pelo status
             print(f"[RECUSADO] {op} code 0x{code:02x} ({frame.hex(' ')}) — conferindo pelo status")
@@ -625,6 +628,8 @@ class Relay:
             else:
                 print(f"[SESSAO] sem confirmação da reabertura em {SESSION_ACK_TIMEOUT:.0f}s — enviando mesmo assim")
             self._pending_cmd = (payload[:2].hex(), time.time(), _retry)
+            if payload[:2] == b"\x40\x19":
+                self._sirene_log_until = time.time() + 3
             if not self.send(sid, payload):                       # manda o comando
                 print("[!] comando não enviado: central desconectada"); return
         if payload[:2] == b"\x40\x1e" and len(payload) >= 4:
