@@ -251,7 +251,8 @@ Em recusa o status não muda. Um `f0 fd` cujo último byte é o próprio checksu
 
 ### 4.9 Desligar sirene — comando `40 19`  🟡
 Servidor → central: `40 19` silencia a sirene sem desarmar (comando conhecido pelo app,
-§7). A central aceita o comando; o efeito com a sirene tocando não foi verificado.
+§7). Com a sirene parada, a central não responde nada (nem `f0 fd`, nem eco) nos 3 s
+seguintes. O efeito com a sirene tocando não foi verificado.
 
 ---
 
