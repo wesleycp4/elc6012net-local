@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "relay"))
 import elc_local_relay as m  # noqa: E402
 
-from tests._fake import FakeCentral, wait_for  # noqa: E402
+from tests._fake import FakeCentral, event, wait_for  # noqa: E402
 
 
 def free_port():
@@ -26,6 +26,7 @@ class RelaySimTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         m.IDLE_TIMEOUT_MIN = 3
+        m.HIST_DELAY = 0.2
         cls.port = free_port()
         holder = {}
         orig = m.Relay.__init__
@@ -83,6 +84,38 @@ class RelaySimTest(unittest.TestCase):
         c.answer_status = False                          # central "some" sem fechar
         self.assertTrue(wait_for(lambda: self.r.sock is None, timeout=10))
         c.reset()
+
+    def test_5_history_after_gap_and_on_change(self):
+        pages = [[event(1, "301", 1, 0, (1, 1, 25, 9, 0, 0)),
+                  event(1, "130", 2, 0, (1, 1, 25, 9, 5, 0))],
+                 [event(3, "301", 1, 0, (1, 1, 25, 9, 10, 0))]]
+        self.r._last_rx = 0                              # muito tempo sem a central
+        c = self.connect(history=pages)
+        self.assertTrue(wait_for(lambda: len(c.pages_read) == m.HIST_PAGES))
+        self.assertTrue(wait_for(lambda: len(self.r.events) == 3))
+        self.assertEqual([e["texto"] for e in self.r.events],
+                         ["Energia elétrica voltou", "Disparo: cerca", "Falta de energia elétrica"])
+        c.history[0].append(event(3, "407", 2, 1, (2, 1, 25, 8, 0, 0)))
+        self.r.control(m.CMD_MAP["shockon"])             # mudou o estado: relê, sem duplicar
+        self.assertTrue(wait_for(lambda: len(self.r.events) == 4))
+        self.assertEqual(self.r.events[0]["texto"], "Cerca ligada (remoto)")
+        n = len(c.pages_read)
+        c.reset()
+        self.assertTrue(wait_for(lambda: self.r.sock is None))
+        c = self.connect(choque=1, history=pages)        # reconexão rápida: não relê
+        time.sleep(2.0)
+        self.assertEqual((c.pages_read, n >= m.HIST_PAGES), ([], True))
+        c.reset()
+        self.assertTrue(wait_for(lambda: self.r.sock is None))
+
+    def test_6_command_during_history(self):
+        self.r._last_rx = 0
+        c = self.connect(history=[[]] * 8)
+        self.r.control(m.CMD_MAP["arm"])
+        self.assertTrue(wait_for(lambda: c.state["alarme"] == 1))
+        self.assertTrue(wait_for(lambda: self.r.last_status.get("alarme") is True))
+        c.reset()
+        self.assertTrue(wait_for(lambda: self.r.sock is None))
 
 
 class ShutdownTest(unittest.TestCase):

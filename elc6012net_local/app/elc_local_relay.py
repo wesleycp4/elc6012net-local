@@ -150,6 +150,67 @@ def split_frames(buf: bytes):
         out.append((cmd, buf[:total])); buf = buf[total:]
     return out, buf
 
+# ----- eventos (Contact-ID) -----
+HIST_PAGES = 8              # páginas do histórico (39 00 <página>)
+HIST_PAGE_TIMEOUT = 3.0     # s esperando cada página
+HIST_GAP = 45.0             # s sem dados: ao reconectar, relê o histórico
+HIST_DELAY = 5.0            # s entre uma mudança de estado e a leitura do histórico
+EVENTS_MAX = 20             # eventos publicados no HA
+
+# (qualificador, código) -> texto. 1 = evento/abertura, 3 = restauração/fechamento.
+# 301, 302, 309 e 311 vêm da norma Contact-ID; ainda não foram vistos nesta central.
+EVENT_TEXT = {
+    (1, 301): "Falta de energia elétrica", (3, 301): "Energia elétrica voltou",
+    (1, 302): "Bateria da central baixa", (3, 302): "Bateria da central normal",
+    (1, 309): "Falha no teste da bateria", (3, 309): "Teste da bateria normal",
+    (1, 311): "Bateria da central ausente", (3, 311): "Bateria da central presente",
+    (1, 130): "Disparo", (3, 130): "Disparo normalizado",
+    (1, 120): "Pânico audível", (1, 122): "Pânico silencioso",
+    (1, 306): "Programação alterada", (1, 410): "Fim de sessão remota",
+    (1, 422): "PGM ligada", (3, 422): "PGM desligada",
+}
+
+
+def decode_event(code: bytes, ts: bytes):
+    """Evento de 9 bytes (qualificador, código com 1 dígito por byte e 0x0a = 0,
+    partição, zona/usuário) + data/hora de 6 bytes (DD MM AA hh mm ss, binário).
+    Devolve um dict, ou None se os bytes não formam um evento."""
+    if len(code) < 9 or len(ts) < 6 or code[0] not in (1, 3):
+        return None
+    if any(d == 0 or d > 0x0a for d in code[1:4]):
+        return None
+    try:
+        when = datetime(2000 + ts[2], ts[1], ts[0], ts[3], ts[4], ts[5])
+    except ValueError:
+        return None
+    num = int("".join(str(d % 10) for d in code[1:4]))
+    part = code[4] << 8 | code[5]
+    zone = code[8]
+    if num in (407, 409):
+        what = {1: "Alarme", 2: "Cerca"}.get(part, "Central")
+        how = "remoto" if num == 407 else "controle"
+        on, off = ("ligada", "desligada") if what == "Cerca" else ("armado", "desarmado")
+        text = f"{what} {on if code[0] == 3 else off} ({how})"
+    else:
+        text = EVENT_TEXT.get((code[0], num), f"Evento {num} ({'início' if code[0] == 1 else 'fim'})")
+        if num == 130:
+            text += ": cerca" if part == 2 else (f": zona {zone}" if zone else "")
+    return {"quando": when.isoformat(), "texto": text, "codigo": num, "tipo": code[0],
+            "particao": part, "zona": zone}
+
+
+def decode_history(body: bytes):
+    """Eventos de uma página do histórico (`39 00` + cabeçalho curto + registros de 15
+    bytes). O começo dos registros é achado pelo alinhamento que dá mais eventos válidos."""
+    best = []
+    for off in range(4):
+        recs = [body[i:i + 15] for i in range(off, len(body) - 14, 15)]
+        evs = [e for e in (decode_event(r[:9], r[9:15]) for r in recs) if e]
+        if len(evs) > len(best):
+            best = evs
+    return best
+
+
 CMD_MAP = {
     "arm":      bytes.fromhex("401e0101"),   # alarme on  (part 1)
     "disarm":   bytes.fromhex("401e0100"),   # alarme off
@@ -179,6 +240,14 @@ class Relay:
         self._ctrl_lock = threading.Lock()   # serializa control() (stdin/web/MQTT/retry)
         self._ctrl_seq = 0              # muda a cada envio; invalida verificações antigas
         self.mqtt = None                # ponte MQTT→Home Assistant (opcional, --mqtt)
+        self.events = []                # últimos eventos, do mais novo para o mais antigo
+        self._ev_lock = threading.Lock()
+        self._last_rx = 0.0             # hora do último dado recebido da central
+        self._hist_due = True           # reler o histórico quando a sessão abrir
+        self._hist_ok = False           # já leu o histórico alguma vez
+        self._hist_busy = threading.Lock()
+        self._hist_page = threading.Event()   # setado quando chega uma página
+        self._hist_state = None         # (choque, alarme, disparo) da última leitura
         # modo PROXY/híbrido (experimental, --upstream): repassa p/ a nuvem real e
         # injeta comandos numa sessão própria (índice 2) p/ não brigar com a sessão
         # da nuvem (índice 1).
@@ -263,6 +332,11 @@ class Relay:
                 "ts": datetime.now().strftime("%H:%M:%S")}
             if self.mqtt:
                 self.mqtt.publish_state(self.last_status)
+            # a central nem sempre manda o evento (10 b2): quando algo muda, busca no histórico
+            state = (frame[30] & 1, frame[31] & 1, bytes(frame[54:56]))
+            if self._hist_state not in (None, state):
+                self.request_history(self.sock, HIST_DELAY)
+            self._hist_state = state
 
     def tap(self, frame: bytes, cmd: bytes):
         """Modo PROXY: só OBSERVA os frames (não envia nada — quem fala o protocolo
@@ -273,6 +347,9 @@ class Relay:
             self._update_status(frame)
         elif c == "10b2":
             print(f"[EVENTO] {frame[8:].hex(' ')}")
+            ev = decode_event(frame[15:24], frame[24:30])
+            if ev:
+                self.add_events([ev])
         elif c == "f0fd":
             self._on_f0fd(frame)
         elif c == "f0f0" and frame[1] == self.inject_sid[3]:
@@ -284,6 +361,9 @@ class Relay:
             self._update_status(frame)
         elif c == "10b2":                    # central reportando evento
             print(f"[EVENTO] {frame[8:].hex(' ')}")
+            ev = decode_event(frame[15:24], frame[24:30])
+            if ev:
+                self.add_events([ev])
             self.send(b"\x00\x00\x00\x00", bytes.fromhex("f0fe"))
         elif c == "3f94":                    # registro (MAC + modelo)
             mac = frame[11:17].hex(":")
@@ -322,6 +402,9 @@ class Relay:
                 print("[SESSAO] aberta -> status e comandos liberados" if code == 0
                       else "[SESSAO] aberta só para leitura")
             self.session_opened = True
+            if self._hist_due:
+                self._hist_due = False
+                self.request_history(self.sock, 1.0)
         else:
             print(f"[??] {frame.hex(' ')} -> ack")
             self.send(b"\x00\x00\x00\x00", bytes.fromhex("f0fe"))
@@ -397,18 +480,64 @@ class Relay:
                 break
             if self.sock is not conn:
                 return
+            self._last_rx = time.time()
             self.buf += data
             for cmd, frame in self.frames():
                 self.handle(frame, cmd)
         self.drop(conn, reason)
 
     def _hist(self, body):
-        """Decodifica uma página de histórico (39 00 <pág> <eventos de 15B>)."""
-        recs = body[2:]
-        for i in range(0, len(recs) - 14, 15):
-            r = recs[i:i+15]
-            ts = f"{r[9]:02d}/{r[10]:02d}/{r[11]:02d} {r[12]:02d}:{r[13]:02d}:{r[14]:02d}"
-            print(f"[HIST] {ts}  codigo={r[0:9].hex()}")
+        """Página do histórico recebida: guarda os eventos e libera a próxima."""
+        self.add_events(decode_history(body))
+        self._hist_page.set()
+
+    def add_events(self, evs):
+        """Junta eventos à lista (sem repetir), registra os novos no log e publica."""
+        with self._ev_lock:
+            known = {tuple(e.values()) for e in self.events}
+            new = []
+            for e in evs:
+                if tuple(e.values()) not in known:
+                    known.add(tuple(e.values())); new.append(e)
+            if not new:
+                return
+            allev = sorted(self.events + new, key=lambda e: e["quando"], reverse=True)
+            self.events = allev[:EVENTS_MAX * 5]
+            shown = [e for e in new if e in self.events[:EVENTS_MAX]]
+        for e in sorted(shown, key=lambda e: e["quando"]):
+            print(f"[HIST] {e['quando'].replace('T', ' ')}  {e['texto']}  (código {e['tipo']}{e['codigo']}, "
+                  f"partição {e['particao']}, zona/usuário {e['zona']})")
+        if self.mqtt:
+            self.mqtt.publish_events(self.events[:EVENTS_MAX])
+
+    def request_history(self, conn, delay=0.0):
+        """Lê o histórico em segundo plano. Uma leitura por vez; no modo híbrido não lê."""
+        if self.proxy or conn is None:
+            return
+        threading.Thread(target=self._read_history, args=(conn, delay), daemon=True).start()
+
+    def _read_history(self, conn, delay):
+        if not self._hist_busy.acquire(blocking=False):
+            return
+        try:
+            time.sleep(delay)
+            pages = 0
+            for page in range(HIST_PAGES):
+                self._hist_page.clear()
+                with self._ctrl_lock:           # não atravessa um comando em andamento
+                    if self.sock is not conn or not self.session_opened:
+                        return
+                    if not self.send(self.my_sid, bytes([0x39, 0x00, page]), quiet=True):
+                        return
+                if not self._hist_page.wait(HIST_PAGE_TIMEOUT):
+                    break                       # sem resposta: não insiste
+                pages += 1
+            if pages:
+                self._hist_ok = True
+            else:
+                print("[HIST] a central não respondeu à leitura do histórico")
+        finally:
+            self._hist_busy.release()
 
     def reset_session(self, conn):
         """Encerra a sessão de controle presa (f0 f1) e abre de novo (f0 f0)."""
@@ -725,6 +854,7 @@ def main():
             r._sess_code = None
             r._sess_reset_done = False
             r._reset_ok_logged = False
+            r._hist_due = not r._hist_ok or time.time() - r._last_rx > HIST_GAP
         for s in (old, oldup):
             if s:
                 try: s.close()

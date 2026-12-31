@@ -56,6 +56,22 @@ class StatusTest(unittest.TestCase):
         self.assertIn("sinal=?", m.decode_status(self.frame(0)))
 
 
+class EventTest(unittest.TestCase):
+    def test_live_event(self):
+        # evento 10 b2 no formato do equipamento: desarme remoto do alarme
+        f = bytes(6) + bytes.fromhex("10b2 000000000001 08 01 040a07 0001 000001 010119080000 010119080004 00000040")
+        e = m.decode_event(f[15:24], f[24:30])
+        self.assertEqual((e["quando"], e["texto"]), ("2025-01-01T08:00:00", "Alarme desarmado (remoto)"))
+
+    def test_history_alignment(self):
+        rec = bytes([1, 3, 0x0A, 1, 0, 1, 0, 0, 0, 1, 1, 25, 9, 0, 0])
+        for header in (b"\x00", b"\x00\x02", b"\x00\x00\x02"):
+            evs = m.decode_history(header + rec * 2 + b"\x5a")
+            self.assertEqual([e["codigo"] for e in evs], [301, 301])
+        self.assertEqual(m.decode_history(b"\xff" * 47), [])
+        self.assertEqual(m.decode_history(b""), [])
+
+
 class HybridFilterTest(unittest.TestCase):
     def test_injected_session_not_forwarded(self):
         r = m.Relay()

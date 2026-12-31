@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versões dos Apps do Home Assistant entre parênteses.
 
+## 2026-12-31 — App Local 1.2.0, App Híbrido 0.2.2
+
+### Adicionado
+- Sensor **Último evento**, com os últimos 20 eventos no atributo `eventos`. Continua
+  visível com a central fora do ar.
+- Leitura do histórico da central (`39 00`) ao iniciar, ao reconectar depois de mais de
+  45 s sem dados e quando muda choque, alarme ou disparo: recupera o que aconteceu
+  enquanto o relay não via a central (só no modo local).
+- Eventos em texto no log (`[HIST]`), com o código. Energia elétrica (301) e bateria
+  (302, 309, 311) seguem a norma Contact-ID e **ainda não foram vistos nesta central** 🟡.
+
 ## 2026-11-19 — App Local 1.1.1, App Híbrido 0.2.1
 
 ### Corrigido

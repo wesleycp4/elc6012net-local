@@ -37,9 +37,10 @@ O nome do servidor é fixo no firmware da central. Há duas formas de desviar a 
 ## Recursos
 
 - Arme/desarme do alarme e liga/desliga do choque, com confirmação pelo status
-- Zonas 1–8, disparo e sinal Wi-Fi no Home Assistant (descoberta automática via MQTT)
-- Bypass, eventos Contact-ID, histórico, pânico e PGM pelo relay (ainda não viram
-  entidades)
+- Zonas 1–8, disparo, sinal Wi-Fi e último evento no Home Assistant (descoberta
+  automática via MQTT)
+- Lê o histórico da central depois de uma queda, para mostrar o que aconteceu nesse tempo
+- Bypass, pânico e PGM pelo relay (ainda não viram entidades)
 - Detecta queda da central e libera sozinho a sessão de controle presa
 - Sem nuvem; sem internet também, desde que o nome do servidor resolva na rede local
   (ver [limitações](docs/instalacao.md#limitações))

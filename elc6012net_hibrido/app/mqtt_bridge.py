@@ -10,6 +10,7 @@ Entidades criadas:
   - binary_sensor "Disparo"
   - binary_sensor "Zona 1..8"
   - sensor        "Sinal Wi-Fi" (dBm, diagnóstico)
+  - sensor        "Último evento" (texto; a lista fica no atributo `eventos`)
 
 Requer `paho-mqtt` (pip install paho-mqtt).
 """
@@ -38,6 +39,7 @@ class MqttBridge:
         self.base = f"elc6012/{node}"
         self.avail_t = f"{self.base}/availability"
         self.state_t = f"{self.base}/state"
+        self.events_t = f"{self.base}/events"
         self.cli = None
         self._connected = False
 
@@ -90,6 +92,8 @@ class MqttBridge:
         print("[mqtt] conectado; entidades publicadas e comandos assinados")
         if self.relay.last_status:
             self.publish_state(self.relay.last_status)
+        if self.relay.events:
+            self.publish_events(self.relay.events)
 
     def _ent(self, obj, name, extra):
         """Config de descoberta comum a todas as entidades."""
@@ -122,6 +126,14 @@ class MqttBridge:
             "device_class": "signal_strength", "unit_of_measurement": "dBm",
             "state_class": "measurement", "entity_category": "diagnostic",
             "value_template": "{{ value_json.sinal | default(none) }}"}))   # None => desconhecido
+        # sem availability: o histórico continua visível com a central fora do ar
+        ev = self._ent("evento", "Último evento", {
+            "state_topic": self.events_t, "icon": "mdi:history",
+            "value_template": "{{ value_json.texto }}",
+            "json_attributes_topic": self.events_t,
+            "json_attributes_template": "{{ {'quando': value_json.quando, 'eventos': value_json.eventos} | tojson }}"})
+        del ev["availability_topic"]
+        pub("sensor", "evento", ev)
         for n in range(1, 9):
             pub("binary_sensor", f"zona{n}", self._ent(f"zona{n}", f"Zona {n}", {
                 "device_class": "door",
@@ -142,6 +154,13 @@ class MqttBridge:
     def publish_state(self, st):
         if self.cli and self._connected:
             self.cli.publish(self.state_t, json.dumps(self._state_json(st)), qos=1, retain=True)
+
+    def publish_events(self, events):
+        """`events`: do mais novo para o mais antigo."""
+        if self.cli and self._connected and events:
+            data = {"texto": events[0]["texto"], "quando": events[0]["quando"],
+                    "eventos": [{"quando": e["quando"], "texto": e["texto"]} for e in events[:20]]}
+            self.cli.publish(self.events_t, json.dumps(data), qos=1, retain=True)
 
     def set_available(self, online):
         if self.cli and self._connected:

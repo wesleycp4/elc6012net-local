@@ -128,5 +128,4 @@ descoberta automática e com polling — o caminho recomendado é o MQTT.
 O relay já fala os comandos abaixo, mas eles ainda não viraram entidades:
 
 - bypass de zona (`switch` por zona);
-- eventos Contact-ID (`event` / último evento), incluindo rede elétrica e bateria;
 - PGM e pânico.

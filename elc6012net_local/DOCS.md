@@ -8,6 +8,7 @@ entidades aparecem sozinhas no Home Assistant via MQTT:
 - `switch` **Cerca** — choque liga / desliga
 - `binary_sensor` **Disparo** e **Zona 1…8**
 - `sensor` **Sinal Wi-Fi** — dBm (diagnóstico)
+- `sensor` **Último evento** — texto; os últimos 20 ficam no atributo `eventos`
 
 Projeto e documentação completa: https://github.com/wesleycp4/elc6012net-local
 
@@ -30,6 +31,8 @@ Projeto e documentação completa: https://github.com/wesleycp4/elc6012net-local
 - As zonas seguem a numeração da central; renomeie as entidades como preferir.
 - Com a central desarmada, a detecção de zona aberta é intermitente. Armada, a
   abertura gera disparo imediato.
+- Depois de uma queda, o App lê o histórico da central e mostra o que aconteceu nesse
+  intervalo em **Último evento** e no log (`[HIST]`).
 - A hora enviada à central usa o fuso do Home Assistant.
 - Depois de uma reconexão, a central pode manter presa a sessão anterior; o App
   detecta (`f0 f0 01` no log) e libera sozinho. Se o log disser que continua sem

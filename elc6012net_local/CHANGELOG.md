@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Novo sensor **Último evento**, com os últimos 20 eventos no atributo `eventos`.
+- Lê o histórico da central ao iniciar, ao reconectar depois de uma queda e quando muda
+  choque, alarme ou disparo. Assim aparece o que aconteceu com ela fora do ar.
+
 ## 1.1.1
 
 - Uma conexão nova na porta 9009 só substitui a da central depois de mandar um frame

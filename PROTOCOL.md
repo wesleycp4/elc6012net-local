@@ -176,6 +176,8 @@ O bitmap `[62..63]` reflete a mudança. A central responde `f0 fd 00` (ACK) ou e
 ### 4.4 Histórico de eventos — comando `39 00`  ✅
 Servidor → central: `39 00 <página 0..7>`; a central responde com a página de eventos,
 cada registro com 15 bytes = código Contact-ID (9B) + timestamp `DD MM YY HH MM SS`.
+Os 9 bytes seguem a ordem do `10 b2` (§4.7): qualificador, código (3), partição (2) e
+zona/usuário (3) 🟡.
 
 ### 4.5 Pânico — comando `40 1a`  ✅
 Servidor → central: `40 1a <tipo>`:

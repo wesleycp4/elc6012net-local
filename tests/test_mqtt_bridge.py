@@ -18,6 +18,7 @@ class FakeClient:
 class FakeRelay:
     sock = None
     last_status = {}
+    events = []
 
 
 class BridgeTest(unittest.TestCase):
@@ -44,8 +45,16 @@ class BridgeTest(unittest.TestCase):
         alarm = json.loads(self.b.cli.pub["homeassistant/alarm_control_panel/t/alarme/config"])
         self.assertEqual(alarm["supported_features"], ["arm_away"])
         for cfg in map(json.loads, self.b.cli.pub.values()):
-            self.assertEqual(cfg["availability_topic"], "elc6012/t/availability")
+            if cfg["unique_id"] != "elc6012_t_evento":     # histórico: visível mesmo fora do ar
+                self.assertEqual(cfg["availability_topic"], "elc6012/t/availability")
             self.assertTrue(cfg["unique_id"].startswith("elc6012_t_"))
+
+    def test_events(self):
+        evs = [{"quando": "2025-01-01T09:05:00", "texto": "Disparo: cerca", "codigo": 130},
+               {"quando": "2025-01-01T09:00:00", "texto": "Falta de energia elétrica", "codigo": 301}]
+        self.b.publish_events(evs)
+        out = json.loads(self.b.cli.pub["elc6012/t/events"])
+        self.assertEqual((out["texto"], len(out["eventos"])), ("Disparo: cerca", 2))
 
 
 if __name__ == "__main__":

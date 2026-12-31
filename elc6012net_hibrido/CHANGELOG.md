@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Novo sensor **Último evento** (só os eventos que a central manda na hora).
+
 ## 0.2.1
 
 - Mesma correção do App Local 1.1.1: conexões que não falam o protocolo da central

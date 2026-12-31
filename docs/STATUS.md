@@ -20,8 +20,8 @@ Testado em: ELC 6012 NET, placa base 1.1.0, módulo Wi-Fi 1.2.11.
 | Leitura de status | ✅ | choque, alarme, zonas, disparo, bypass, relógio, sinal |
 | Arme / desarme / choque | ✅ | confirmado pelo status, com reenvio se não mudar |
 | Bypass, pânico, PGM | ✅ | pelo console/painel do relay; ainda não expostos no HA |
-| Eventos Contact-ID | ✅ | recebidos e confirmados; ainda não expostos no HA |
-| Integração MQTT / App Local | ✅ | alarme, choque, disparo, zonas 1–8, sinal Wi-Fi |
+| Eventos Contact-ID | ✅ | sensor **Último evento** no HA; histórico relido depois de uma queda 🟡 (falta validar no equipamento) |
+| Integração MQTT / App Local | ✅ | alarme, choque, disparo, zonas 1–8, sinal Wi-Fi, último evento |
 | Firmware com endereço próprio (nome) | ✅ | dispensa redirecionamento na rede ([firmware.md](firmware.md)) |
 | Firmware com IP no lugar do nome | 🟡 | dispensa DNS e internet; ainda não gravado no equipamento |
 | App Híbrido (local + nuvem) | 🟡 | **não validado**: túnel e comandos locais funcionam; o app oficial não reconectou no teste |
@@ -46,7 +46,7 @@ Testado em: ELC 6012 NET, placa base 1.1.0, módulo Wi-Fi 1.2.11.
 | PGM temporizada | 🟡 | posição no bloco `03 e0` não confirmada |
 | Sinal Wi-Fi (`[163]`) | 🟡 | sem medição independente |
 | Pareamento de sensor sem fio | ⬜ | |
-| Bateria da central / rede elétrica | ⬜ | eventos existem no firmware; códigos não capturados |
+| Bateria da central / rede elétrica | ⬜ | eventos existem no firmware; o relay já reconhece os códigos da norma (301, 302, 309, 311), falta capturar |
 
 ## Limitações conhecidas
 
@@ -65,7 +65,7 @@ Itens em aberto, por prioridade. Como contribuir: [CONTRIBUTING.md](../CONTRIBUT
    com "outra sessão ativa".
 2. **Bateria e rede elétrica** — capturar os eventos de falta de energia e bateria
    baixa e expô-los no HA.
-3. **Entidades extras no HA** — bypass por zona, último evento, PGM.
+3. **Entidades extras no HA** — bypass por zona, PGM.
 4. **Gravação de configuração** — validar `2f 12` com algo reversível (nome de zona)
    antes de blocos sensíveis (Wi-Fi, usuários).
 5. **Sirene `40 19`**, **PGM temporizada** e **pareamento de sensor**.

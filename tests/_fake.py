@@ -23,9 +23,16 @@ def status(choque: int, alarme: int, rssi_byte: int = 0xCF) -> bytes:
     return bytes(f)
 
 
+def event(q: int, code: str, part: int, zone: int, when: tuple) -> bytes:
+    """Registro de 15 bytes do histórico; when = (dd, mm, aa, hh, mm, ss)."""
+    return bytes([q] + [int(d) or 0x0A for d in code] + [0, part, 0, 0, zone]) + bytes(when)
+
+
 class FakeCentral:
-    def __init__(self, port: int, stale: bool = False, choque: int = 0, alarme: int = 0):
+    def __init__(self, port: int, stale: bool = False, choque: int = 0, alarme: int = 0, history=()):
         self.state = {"choque": choque, "alarme": alarme}
+        self.history = list(history)            # páginas: lista de listas de registros
+        self.pages_read = []
         self.stale = stale
         self.control_ok = False
         self.received = b""
@@ -64,6 +71,12 @@ class FakeCentral:
                     self.sock.sendall(frame(b"\0\1\0\0", bytes.fromhex("f0fd00")))
                 else:
                     self.sock.sendall(frame(b"\0\1\0\0", bytes.fromhex("f0fd21")))
+            i = d.find(b"\x00\x03\x39\x00")
+            if i >= 0:
+                page = d[i + 4]
+                self.pages_read.append(page)
+                recs = self.history[page] if page < len(self.history) else []
+                self.sock.sendall(frame(b"\0\1\0\0", bytes([0x39, 0, page, len(recs)]) + b"".join(recs)))
             if b"\x0b\x4a" in d and self.answer_status:
                 self.sock.sendall(status(self.state["choque"], self.state["alarme"]))
 
