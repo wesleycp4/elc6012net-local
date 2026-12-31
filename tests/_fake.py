@@ -37,6 +37,7 @@ class FakeCentral:
         self.control_ok = False
         self.received = b""
         self.answer_status = True
+        self.history_delay = 0.0                # a central real leva ~5 s por página
         self.sock = socket.create_connection(("127.0.0.1", port))
         self.sock.settimeout(0.2)
         self._stop = False
@@ -75,6 +76,7 @@ class FakeCentral:
             if i >= 0:
                 page = d[i + 4]
                 self.pages_read.append(page)
+                time.sleep(self.history_delay)
                 recs = self.history[page] if page < len(self.history) else []
                 self.sock.sendall(frame(b"\0\1\0\0", bytes([0x39, 0, page, len(recs)]) + b"".join(recs)))
             if b"\x0b\x4a" in d and self.answer_status:

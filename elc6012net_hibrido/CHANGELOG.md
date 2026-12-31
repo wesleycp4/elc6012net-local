@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Disparo da cerca (código 131) aparece em texto em **Último evento**.
+
 ## 0.2.2
 
 - Novo sensor **Último evento** (só os eventos que a central manda na hora).

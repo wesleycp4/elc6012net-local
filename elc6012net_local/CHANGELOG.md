@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- Lê o histórico inteiro da central (antes parava na segunda página).
+- Disparo da cerca (código 131) aparece em texto em **Último evento**.
+
 ## 1.2.0
 
 - Novo sensor **Último evento**, com os últimos 20 eventos no atributo `eventos`.

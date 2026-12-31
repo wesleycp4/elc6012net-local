@@ -152,7 +152,7 @@ def split_frames(buf: bytes):
 
 # ----- eventos (Contact-ID) -----
 HIST_PAGES = 8              # páginas do histórico (39 00 <página>)
-HIST_PAGE_TIMEOUT = 3.0     # s esperando cada página
+HIST_PAGE_TIMEOUT = 15.0    # s esperando cada página (a central leva ~5 s)
 HIST_GAP = 45.0             # s sem dados: ao reconectar, relê o histórico
 HIST_DELAY = 5.0            # s entre uma mudança de estado e a leitura do histórico
 EVENTS_MAX = 20             # eventos publicados no HA
@@ -165,6 +165,7 @@ EVENT_TEXT = {
     (1, 309): "Falha no teste da bateria", (3, 309): "Teste da bateria normal",
     (1, 311): "Bateria da central ausente", (3, 311): "Bateria da central presente",
     (1, 130): "Disparo", (3, 130): "Disparo normalizado",
+    (1, 131): "Disparo da cerca", (3, 131): "Cerca normalizada",
     (1, 120): "Pânico audível", (1, 122): "Pânico silencioso",
     (1, 306): "Programação alterada", (1, 410): "Fim de sessão remota",
     (1, 422): "PGM ligada", (3, 422): "PGM desligada",
@@ -488,7 +489,10 @@ class Relay:
 
     def _hist(self, body):
         """Página do histórico recebida: guarda os eventos e libera a próxima."""
-        self.add_events(decode_history(body))
+        evs = decode_history(body)
+        if len(body) - 15 * len(evs) >= 15:     # sobrou registro que não virou evento
+            print(f"[HIST] página com registro não reconhecido: {body.hex(' ')}")
+        self.add_events(evs)
         self._hist_page.set()
 
     def add_events(self, evs):
@@ -534,6 +538,7 @@ class Relay:
                 pages += 1
             if pages:
                 self._hist_ok = True
+                print(f"[HIST] histórico lido: {pages} de {HIST_PAGES} páginas")
             else:
                 print("[HIST] a central não respondeu à leitura do histórico")
         finally:

@@ -3,6 +3,19 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versões dos Apps do Home Assistant entre parênteses.
 
+## 2026-12-31 — App Local 1.2.1, App Híbrido 0.2.3
+
+### Corrigido
+- O histórico era lido só até a segunda página: a central leva ~5 s para responder cada
+  uma e o relay esperava 3 s. Agora espera até 15 s.
+
+### Adicionado
+- Código 131 (perímetro) em texto: **Disparo da cerca** / **Cerca normalizada**.
+- Registros do histórico não reconhecidos aparecem no log.
+
+### Confirmado no equipamento
+- Leitura do histórico e ordem dos campos do registro.
+
 ## 2026-12-31 — App Local 1.2.0, App Híbrido 0.2.2
 
 ### Adicionado

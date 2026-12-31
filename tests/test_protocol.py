@@ -63,6 +63,13 @@ class EventTest(unittest.TestCase):
         e = m.decode_event(f[15:24], f[24:30])
         self.assertEqual((e["quando"], e["texto"]), ("2025-01-01T08:00:00", "Alarme desarmado (remoto)"))
 
+    def test_fence_trip(self):
+        e = m.decode_event(bytes([1, 1, 3, 1, 0, 1, 0, 0, 0]), bytes([1, 1, 25, 9, 0, 0]))
+        self.assertEqual(e["texto"], "Disparo da cerca")
+
+    def test_page_timeout_covers_real_latency(self):
+        self.assertGreater(m.HIST_PAGE_TIMEOUT, 10)      # medido no equipamento: ~5 s por página
+
     def test_history_alignment(self):
         rec = bytes([1, 3, 0x0A, 1, 0, 1, 0, 0, 0, 1, 1, 25, 9, 0, 0])
         for header in (b"\x00", b"\x00\x02", b"\x00\x00\x02"):
