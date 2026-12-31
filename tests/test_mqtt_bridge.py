@@ -49,6 +49,19 @@ class BridgeTest(unittest.TestCase):
                 self.assertEqual(cfg["availability_topic"], "elc6012/t/availability")
             self.assertTrue(cfg["unique_id"].startswith("elc6012_t_"))
 
+    def test_silence_button(self):
+        self.b._publish_discovery()
+        cfg = json.loads(self.b.cli.pub["homeassistant/button/t/sirene/config"])
+        self.assertEqual((cfg["command_topic"], cfg["payload_press"]), ("elc6012/t/sirene/set", "PRESS"))
+        self.assertNotIn("state_topic", cfg)
+        sent = []
+        self.b._ctrl = sent.append
+
+        class Msg:
+            topic, payload = "elc6012/t/sirene/set", b"PRESS"
+        self.b._on_message(None, None, Msg)
+        self.assertEqual(sent, ["sirene_off"])
+
     def test_events(self):
         evs = [{"quando": "2025-01-01T09:05:00", "texto": "Disparo: cerca", "codigo": 130},
                {"quando": "2025-01-01T09:00:00", "texto": "Falta de energia elétrica", "codigo": 301}]

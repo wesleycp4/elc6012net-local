@@ -122,6 +122,15 @@ class RelaySimTest(unittest.TestCase):
         c.reset()
         self.assertTrue(wait_for(lambda: self.r.sock is None))
 
+    def test_7_silence_siren(self):
+        c = self.connect(alarme=1)
+        self.r.control(bytes.fromhex("4019"))
+        self.assertTrue(wait_for(lambda: c.sirene_off == 1))
+        time.sleep(1.0)
+        self.assertEqual((c.sirene_off, c.state["alarme"]), (1, 1))      # uma vez, sem desarmar
+        c.reset()
+        self.assertTrue(wait_for(lambda: self.r.sock is None))
+
 
 class ShutdownTest(unittest.TestCase):
     def test_sigterm_closes_session(self):

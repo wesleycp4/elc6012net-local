@@ -33,6 +33,7 @@ class FakeCentral:
         self.state = {"choque": choque, "alarme": alarme}
         self.history = list(history)            # páginas: lista de listas de registros
         self.pages_read = []
+        self.sirene_off = 0
         self.stale = stale
         self.control_ok = False
         self.received = b""
@@ -62,6 +63,9 @@ class FakeCentral:
                 code = 1 if self.stale else 0
                 self.control_ok = code == 0
                 self.sock.sendall(frame(b"\0\1\0\0", bytes([0xF0, 0xF0, code])))
+            if b"\x00\x02\x40\x19" in d:
+                self.sirene_off += 1
+                self.sock.sendall(frame(b"\0\1\0\0", bytes.fromhex("f0fd00")))
             i = d.find(b"\x40\x1e")
             if i >= 0 and len(d) >= i + 4:
                 part, val = d[i + 2], d[i + 3]

@@ -7,6 +7,7 @@ entidades aparecem sozinhas no Home Assistant via MQTT:
 - `alarm_control_panel` **Alarme** — armar / desarmar
 - `switch` **Cerca** — choque liga / desliga
 - `binary_sensor` **Disparo** e **Zona 1…8**
+- `button` **Silenciar sirene** — para a sirene sem desarmar
 - `sensor` **Sinal Wi-Fi** — dBm (diagnóstico)
 - `sensor` **Último evento** — texto; os últimos 20 ficam no atributo `eventos`
 

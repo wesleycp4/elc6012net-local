@@ -8,6 +8,7 @@ Entidades criadas:
   - switch      "Cerca"   (choque on/off)          -> 40 1e 02 01 / 00
   - alarm_panel "Alarme"  (armar/desarmar/disparo) -> 40 1e 01 01 / 00
   - binary_sensor "Disparo"
+  - button      "Silenciar sirene" (não desarma)         -> 40 19
   - binary_sensor "Zona 1..8"
   - sensor        "Sinal Wi-Fi" (dBm, diagnóstico)
   - sensor        "Último evento" (texto; a lista fica no atributo `eventos`)
@@ -23,6 +24,7 @@ CMD = {
     "cerca_off": bytes.fromhex("401e0200"),
     "arm":       bytes.fromhex("401e0101"),
     "disarm":    bytes.fromhex("401e0100"),
+    "sirene_off": bytes.fromhex("4019"),
 }
 
 
@@ -87,7 +89,7 @@ class MqttBridge:
         # online só se a central já estiver conectada ao relay (num App o broker
         # sobe antes da central conectar)
         cli.publish(self.avail_t, "online" if self.relay.sock else "offline", qos=1, retain=True)
-        for obj in ("cerca", "alarme"):
+        for obj in ("cerca", "alarme", "sirene"):
             cli.subscribe(self._cmd_t(obj), qos=1)
         print("[mqtt] conectado; entidades publicadas e comandos assinados")
         if self.relay.last_status:
@@ -122,6 +124,11 @@ class MqttBridge:
             "device_class": "safety",
             "value_template": "{{ 'ON' if value_json.disparo else 'OFF' }}",
             "payload_on": "ON", "payload_off": "OFF"}))
+        sir = self._ent("sirene", "Silenciar sirene", {
+            "command_topic": self._cmd_t("sirene"), "payload_press": "PRESS",
+            "icon": "mdi:volume-off"})
+        del sir["state_topic"]                 # button não tem estado
+        pub("button", "sirene", sir)
         pub("sensor", "sinal", self._ent("sinal", "Sinal Wi-Fi", {
             "device_class": "signal_strength", "unit_of_measurement": "dBm",
             "state_class": "measurement", "entity_category": "diagnostic",
@@ -179,4 +186,6 @@ class MqttBridge:
                 self._ctrl("disarm")
             elif payload in ("ARM_AWAY", "ARM_HOME", "ARM_NIGHT"):
                 self._ctrl("arm")
+        elif msg.topic == self._cmd_t("sirene") and payload == "PRESS":
+            self._ctrl("sirene_off")
         print(f"[mqtt] comando {msg.topic} = {payload}")

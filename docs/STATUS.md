@@ -40,7 +40,7 @@ Testado em: ELC 6012 NET, placa base 1.1.0, módulo Wi-Fi 1.2.11.
 | Eventos `10 b2` | ✅ | códigos em PROTOCOL §4.7; `412` sem significado conhecido |
 | Histórico `39 00` | ✅ | |
 | Recusa `f0 fd` | ✅ | `00` = ACK, `21` = sem sessão de controle ou função não permitida |
-| Desligar sirene `40 19` | 🟡 | aceito; efeito não observado |
+| Desligar sirene `40 19` | 🟡 | botão no HA; aceito, efeito com a sirene tocando não observado |
 | Leitura de configuração `3f 12` | ✅ | zonas, nome, Wi-Fi, geral, usuários |
 | Gravação de configuração `2f 12` | 🟡 | formato visto no tráfego do app; não executado pelo relay |
 | PGM temporizada | 🟡 | posição no bloco `03 e0` não confirmada |

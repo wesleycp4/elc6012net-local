@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Novo botão **Silenciar sirene**.
+
 ## 0.2.4
 
 - Log de status com os campos `bypass` e `flags`.

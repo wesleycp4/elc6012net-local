@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versões dos Apps do Home Assistant entre parênteses.
 
+## 2026-12-31 — App Local 1.3.0, App Híbrido 0.3.0
+
+### Adicionado
+- Botão **Silenciar sirene** no Home Assistant (`40 19`): para a sirene sem desarmar. A
+  central aceita o comando; o efeito com a sirene tocando ainda não foi verificado 🟡.
+
 ## 2026-12-31 — App Local 1.2.2, App Híbrido 0.2.4
 
 ### Alterado

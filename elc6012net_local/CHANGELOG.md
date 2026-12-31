@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Novo botão **Silenciar sirene**: para a sirene sem desarmar o alarme nem desligar a cerca.
+
 ## 1.2.2
 
 - Relê os eventos novos da central a cada reconexão, mesmo nas quedas de segundos.

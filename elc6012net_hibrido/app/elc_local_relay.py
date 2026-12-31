@@ -427,6 +427,8 @@ class Relay:
             return                          # keepalive, não é resposta ao comando
         self._pending_cmd = None
         if code == 0x00:
+            if op == "4019":
+                print("[OK] silenciar sirene: aceito pela central")
             return                          # ACK
         if op == "401e":                    # arme/desarme/choque: _verify confere pelo status
             print(f"[RECUSADO] {op} code 0x{code:02x} ({frame.hex(' ')}) — conferindo pelo status")
